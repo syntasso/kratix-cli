@@ -15,6 +15,9 @@ import (
 const (
 	ackContainerName = "from-api-to-ack"
 
+	// Every ACK API group looks like <service>.services.k8s.aws.
+	ackGroupSuffix = "k8s.aws"
+
 	// An ACK controller is a Kubernetes operator, and the request-to-resource
 	// translation is identical, so we reuse the operator stage image rather than
 	// publishing a copy of it.
@@ -116,6 +119,9 @@ func findOnlyCRD(path string, objects []v1alpha1.Dependency) (*apiextensionsv1.C
 	}
 	if len(crd.Spec.Versions) == 0 {
 		return nil, fmt.Errorf("no versions found in CRD")
+	}
+	if !strings.HasSuffix(crd.Spec.Group, ackGroupSuffix) {
+		return nil, fmt.Errorf("CRD %s is not an ACK CRD: expected an API group ending in %s, got %s", crd.Name, ackGroupSuffix, crd.Spec.Group)
 	}
 	return crd, nil
 }

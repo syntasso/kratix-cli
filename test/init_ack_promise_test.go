@@ -61,6 +61,33 @@ var _ = Describe("InitAckPromise", func() {
 		})
 	})
 
+	When("the file contains no CRD", func() {
+		It("returns an error", func() {
+			r.flags["--crd"] = "assets/ack/no-crd.yaml"
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: expected exactly one CustomResourceDefinition in assets/ack/no-crd.yaml, found 0`))
+		})
+	})
+
+	When("the file contains more than one CRD", func() {
+		It("returns an error", func() {
+			r.flags["--crd"] = "assets/ack/two-crds.yaml"
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: expected exactly one CustomResourceDefinition in assets/ack/two-crds.yaml, found 2`))
+		})
+	})
+
+	When("the CRD is not an ACK CRD", func() {
+		It("returns an error", func() {
+			r.flags["--crd"] = "assets/ack/non-ack-crd.yaml"
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: CRD buckets.example.com is not an ACK CRD: expected an API group ending in k8s.aws, got example.com`))
+		})
+	})
+
 	Describe("generating a promise from an ACK CRD", func() {
 		It("generates the promise, example resource and README", func() {
 			session = r.run(initPromiseCmd...)
