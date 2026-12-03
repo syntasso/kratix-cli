@@ -34,6 +34,17 @@ kratix build container resource/configure/pipeline0 --name syntasso-postgres-res
 kratix build container --all
 ```
 
+{{- if eq .SubCommand "ack-promise" }}
+### AWS Controllers for Kubernetes (ACK)
+
+Requests to this Promise become ACK resources on a destination labelled `ack=enabled`.
+That destination needs:
+- the ACK controller for the AWS service running (see the ACK install guide), unless it was passed to `--controller-manifests`;
+- AWS credentials for the controller, normally an IAM role bound to its service account (IRSA or EKS Pod Identity).
+
+Until the controller can authenticate, requests will stay unready with an authorisation error.
+{{ end }}
+
 {{- if eq .SubCommand "pulumi-component-promise" }}
 ### Pulumi PKO output
 

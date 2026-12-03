@@ -138,6 +138,14 @@ var _ = Describe("InitAckPromise", func() {
 			})
 		})
 
+		It("explains in the README what the destination needs for ACK", func() {
+			session = r.run(initPromiseCmd...)
+			Expect(cat(filepath.Join(workingDir, "README.md"))).To(SatisfyAll(
+				ContainSubstring("AWS Controllers for Kubernetes (ACK)"),
+				ContainSubstring("ack=enabled"),
+			))
+		})
+
 		It("warns that required fields without a default need one", func() {
 			session = r.run(initPromiseCmd...)
 			Expect(session.Out).To(gbytes.Say(`warning: required field "name" has no default value`))
