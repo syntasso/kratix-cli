@@ -39,12 +39,16 @@ var (
 		RunE: InitAckPromise,
 	}
 
-	ackCrdPath string
+	ackCrdPath             string
+	ackControllerManifests string
+	ackSkipDependencies    bool
 )
 
 func init() {
 	initCmd.AddCommand(ackPromiseCmd)
 	ackPromiseCmd.Flags().StringVarP(&ackCrdPath, "crd", "c", "", "Filepath to the ACK CRD file, for example the Bucket CRD from the ACK S3 controller")
+	ackPromiseCmd.Flags().StringVarP(&ackControllerManifests, "controller-manifests", "m", "", "Path to a file or directory of ACK controller install manifests, added to the Promise as dependencies")
+	ackPromiseCmd.Flags().BoolVarP(&ackSkipDependencies, "skip-dependencies", "s", false, "Skip generating dependencies. For when the ACK controller and CRD are already deployed to the destination")
 	ackPromiseCmd.MarkFlagRequired("crd")
 }
 
@@ -72,7 +76,13 @@ func InitAckPromise(cmd *cobra.Command, args []string) error {
 		{Name: "OPERATOR_KIND", Value: ackCrd.Spec.Names.Kind},
 	}
 
-	dependencies := ackCrds
+	var dependencies []v1alpha1.Dependency
+	if !ackSkipDependencies {
+		dependencies, err = ackDependencies(ackCrds, ackControllerManifests)
+		if err != nil {
+			return err
+		}
+	}
 
 	promiseCrd := ackCrd.DeepCopy()
 	names := apiextensionsv1.CustomResourceDefinitionNames{
@@ -87,6 +97,12 @@ func InitAckPromise(cmd *cobra.Command, args []string) error {
 	warnFieldsWithoutDefaults(promiseCrd)
 
 	flags := fmt.Sprintf("--crd %s", ackCrdPath)
+	if ackControllerManifests != "" {
+		flags = fmt.Sprintf("%s --controller-manifests %s", flags, ackControllerManifests)
+	}
+	if ackSkipDependencies {
+		flags = fmt.Sprintf("%s --skip-dependencies", flags)
+	}
 	filesToWrite, err := getFilesToWrite("ack-promise", promiseName, split, workflowDirectory, flags, ackDestinationSelectors, dependencies, promiseCrd, pipelines, exampleResource, nil)
 	if err != nil {
 		return err
@@ -124,4 +140,34 @@ func findOnlyCRD(path string, objects []v1alpha1.Dependency) (*apiextensionsv1.C
 		return nil, fmt.Errorf("CRD %s is not an ACK CRD: expected an API group ending in %s, got %s", crd.Name, ackGroupSuffix, crd.Spec.Group)
 	}
 	return crd, nil
+}
+
+// ackDependencies lists what the destination needs installed: the controller
+// manifests (if given) followed by the ACK CRD. The CRD is left out when the
+// controller manifests already contain it, so it is not applied twice.
+func ackDependencies(ackCrds []v1alpha1.Dependency, controllerManifests string) ([]v1alpha1.Dependency, error) {
+	var dependencies []v1alpha1.Dependency
+	if controllerManifests != "" {
+		var err error
+		dependencies, err = buildDependencies(controllerManifests)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	for _, crd := range ackCrds {
+		if !containsDependency(dependencies, crd) {
+			dependencies = append(dependencies, crd)
+		}
+	}
+	return dependencies, nil
+}
+
+func containsDependency(dependencies []v1alpha1.Dependency, wanted v1alpha1.Dependency) bool {
+	for _, dep := range dependencies {
+		if dep.GetKind() == wanted.GetKind() && dep.GetName() == wanted.GetName() {
+			return true
+		}
+	}
+	return false
 }

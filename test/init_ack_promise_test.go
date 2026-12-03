@@ -116,6 +116,28 @@ var _ = Describe("InitAckPromise", func() {
 			})
 		})
 
+		Describe("with --controller-manifests", func() {
+			It("adds the controller manifests and the CRD, once, as dependencies", func() {
+				r.flags["--controller-manifests"] = "assets/ack/controller"
+				session = r.run(initPromiseCmd...)
+				expectFilesEqual(workingDir, "assets/ack/expected-output-with-controller-manifests", []string{"promise.yaml", "example-resource.yaml"})
+				Expect(cat(filepath.Join(workingDir, "README.md"))).To(
+					ContainSubstring("--crd assets/ack/bucket-crd.yaml --controller-manifests assets/ack/controller"),
+				)
+			})
+		})
+
+		Describe("with --skip-dependencies", func() {
+			It("generates a promise without dependencies", func() {
+				r.flags["--skip-dependencies"] = ""
+				session = r.run(initPromiseCmd...)
+				expectFilesEqual(workingDir, "assets/ack/expected-output-with-skip-dependencies", []string{"promise.yaml", "example-resource.yaml"})
+				Expect(cat(filepath.Join(workingDir, "README.md"))).To(
+					ContainSubstring("--crd assets/ack/bucket-crd.yaml --skip-dependencies"),
+				)
+			})
+		})
+
 		It("warns that required fields without a default need one", func() {
 			session = r.run(initPromiseCmd...)
 			Expect(session.Out).To(gbytes.Say(`warning: required field "name" has no default value`))

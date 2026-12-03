@@ -1,0 +1,7 @@
+apiVersion: syntasso.io/v1
+kind: S3Bucket
+metadata:
+  name: example-request
+  namespace: default
+spec:
+  name: '# type string'
