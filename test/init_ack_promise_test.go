@@ -1,0 +1,81 @@
+package integration_test
+
+import (
+	"os"
+	"path/filepath"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	"github.com/onsi/gomega/gbytes"
+	"github.com/onsi/gomega/gexec"
+)
+
+var _ = Describe("InitAckPromise", func() {
+	var r *runner
+	var workingDir string
+	var initPromiseCmd []string
+	var session *gexec.Session
+
+	BeforeEach(func() {
+		var err error
+		workingDir, err = os.MkdirTemp("", "kratix-test")
+		Expect(err).NotTo(HaveOccurred())
+		r = &runner{exitCode: 0}
+		r.flags = map[string]string{
+			"--group":   "syntasso.io",
+			"--kind":    "S3Bucket",
+			"--version": "v1",
+			"--crd":     "assets/ack/bucket-crd.yaml",
+			"--dir":     workingDir,
+		}
+		initPromiseCmd = []string{"init", "ack-promise", "s3buckets"}
+	})
+
+	AfterEach(func() {
+		Expect(os.RemoveAll(workingDir)).To(Succeed())
+	})
+
+	When("called without required flags", func() {
+		It("prints an error", func() {
+			r.exitCode = 1
+			r.flags = map[string]string{}
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: required flag\(s\) "crd", "group", "kind" not set`))
+		})
+	})
+
+	When("called without required arguments", func() {
+		It("prints an error", func() {
+			r.exitCode = 1
+			session := r.run("init", "ack-promise")
+			Expect(session.Err).To(gbytes.Say(`Error: accepts 1 arg\(s\), received 0`))
+		})
+	})
+
+	When("the CRD file does not exist", func() {
+		It("returns an error", func() {
+			r.flags["--crd"] = "does-not-exist"
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: failed to open dependency file does-not-exist`))
+		})
+	})
+
+	Describe("generating a promise from an ACK CRD", func() {
+		It("generates the promise, example resource and README", func() {
+			session = r.run(initPromiseCmd...)
+			Expect(getFiles(workingDir)).To(ConsistOf("promise.yaml", "example-resource.yaml", "README.md"))
+			expectFilesEqual(workingDir, "assets/ack/expected-output", []string{"promise.yaml", "example-resource.yaml"})
+			Expect(cat(filepath.Join(workingDir, "README.md"))).To(SatisfyAll(
+				ContainSubstring("kratix init ack-promise s3buckets"),
+				ContainSubstring("--crd assets/ack/bucket-crd.yaml --group syntasso.io --kind S3Bucket"),
+			))
+			Expect(session.Out).To(gbytes.Say(`ACK Promise generated successfully.`))
+		})
+
+		It("warns that required fields without a default need one", func() {
+			session = r.run(initPromiseCmd...)
+			Expect(session.Out).To(gbytes.Say(`warning: required field "name" has no default value`))
+		})
+	})
+})
