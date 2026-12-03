@@ -73,6 +73,22 @@ var _ = Describe("InitAckPromise", func() {
 			Expect(session.Out).To(gbytes.Say(`ACK Promise generated successfully.`))
 		})
 
+		Describe("with the --split flag", func() {
+			It("generates the expected files", func() {
+				r.flags["--split"] = ""
+				session = r.run(initPromiseCmd...)
+				Expect(getFiles(workingDir)).To(ConsistOf("api.yaml", "workflows", "example-resource.yaml", "README.md", "dependencies.yaml"))
+				expected := "assets/ack/expected-output-with-split"
+				expectFilesEqual(workingDir, expected, []string{
+					"api.yaml",
+					"dependencies.yaml",
+					"example-resource.yaml",
+					"workflows/resource/configure/workflow.yaml",
+				})
+				Expect(session.Out).To(gbytes.Say(`ACK Promise generated successfully.`))
+			})
+		})
+
 		It("warns that required fields without a default need one", func() {
 			session = r.run(initPromiseCmd...)
 			Expect(session.Out).To(gbytes.Say(`warning: required field "name" has no default value`))

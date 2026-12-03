@@ -1,0 +1,15 @@
+- apiVersion: platform.kratix.io/v1alpha1
+  kind: Pipeline
+  metadata:
+    name: instance-configure
+  spec:
+    containers:
+    - env:
+      - name: OPERATOR_GROUP
+        value: s3.services.k8s.aws
+      - name: OPERATOR_VERSION
+        value: v1alpha1
+      - name: OPERATOR_KIND
+        value: Bucket
+      image: ghcr.io/syntasso/kratix-cli/from-api-to-operator:{{stage-tag}}
+      name: from-api-to-ack
