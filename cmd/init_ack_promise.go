@@ -1,8 +1,14 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/syntasso/kratix/api/v1alpha1"
@@ -46,7 +52,7 @@ var (
 
 func init() {
 	initCmd.AddCommand(ackPromiseCmd)
-	ackPromiseCmd.Flags().StringVarP(&ackCrdSource, "crd-source", "c", "", "Path to the ACK CRD file, for example the Bucket CRD from the ACK S3 controller")
+	ackPromiseCmd.Flags().StringVarP(&ackCrdSource, "crd-source", "c", "", "Path or http(s) URL of the ACK CRD file, for example the Bucket CRD from the ACK S3 controller")
 	ackPromiseCmd.Flags().StringVarP(&ackControllerManifests, "controller-manifests", "m", "", "Path to a file or directory of ACK controller install manifests, added to the Promise as dependencies")
 	ackPromiseCmd.Flags().BoolVarP(&ackSkipDependencies, "skip-dependencies", "s", false, "Skip generating dependencies. For when the ACK controller and CRD are already deployed to the destination")
 	ackPromiseCmd.MarkFlagRequired("crd-source")
@@ -59,7 +65,13 @@ func InitAckPromise(cmd *cobra.Command, args []string) error {
 		plural = fmt.Sprintf("%ss", strings.ToLower(kind))
 	}
 
-	ackCrds, err := extractDepFromFile(ackCrdSource)
+	crdPath, cleanup, err := fetchCrdSource(ackCrdSource)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+
+	ackCrds, err := extractDepFromFile(crdPath)
 	if err != nil {
 		return err
 	}
@@ -114,6 +126,59 @@ func InitAckPromise(cmd *cobra.Command, args []string) error {
 
 	fmt.Println("ACK Promise generated successfully.")
 	return nil
+}
+
+// crdFetchTimeout bounds the whole download so a stalled server cannot hang the CLI.
+// It is a variable so tests can shorten it.
+var crdFetchTimeout = 30 * time.Second
+
+// maxCrdBytes stops an unexpectedly large response filling the disk. Real ACK CRDs are well under 1MiB.
+const maxCrdBytes = 10 << 20
+
+// fetchCrdSource returns a local file path for the CRD source. A file path is
+// returned unchanged; an http(s) URL is downloaded to a temporary file. The
+// returned function removes any temporary file and is always safe to call.
+func fetchCrdSource(source string) (string, func(), error) {
+	noCleanup := func() {}
+	if !strings.HasPrefix(source, "http://") && !strings.HasPrefix(source, "https://") {
+		return source, noCleanup, nil
+	}
+
+	client := &http.Client{Timeout: crdFetchTimeout}
+	response, err := client.Get(source)
+	if err != nil {
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			return "", noCleanup, fmt.Errorf("failed to fetch %s: timed out after %s", source, crdFetchTimeout)
+		}
+		return "", noCleanup, fmt.Errorf("failed to fetch %s: %w", source, err)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return "", noCleanup, fmt.Errorf("failed to fetch %s: server responded %s", source, response.Status)
+	}
+
+	file, err := os.CreateTemp("", "kratix-ack-crd-*.yaml")
+	if err != nil {
+		return "", noCleanup, fmt.Errorf("failed to create a temporary file for %s: %w", source, err)
+	}
+	cleanup := func() { os.Remove(file.Name()) }
+
+	// Read one byte past the limit so an oversized response is an error, not a silent truncation.
+	written, err := io.Copy(file, io.LimitReader(response.Body, maxCrdBytes+1))
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		cleanup()
+		return "", noCleanup, fmt.Errorf("failed to download %s: %w", source, err)
+	}
+	if written > maxCrdBytes {
+		cleanup()
+		return "", noCleanup, fmt.Errorf("failed to fetch %s: response is larger than %d bytes", source, maxCrdBytes)
+	}
+	return file.Name(), cleanup, nil
 }
 
 // findOnlyCRD returns the single CustomResourceDefinition in the file. A Promise
