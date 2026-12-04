@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -110,7 +111,7 @@ func InitAckPromise(cmd *cobra.Command, args []string) error {
 
 	pipelines := generateResourceConfigurePipelines(ackContainerName, ackContainerImage, envs)
 	exampleResource := generateExampleResource(promiseCrd)
-	warnFieldsWithoutDefaults(promiseCrd)
+	exampleResource.Object["spec"] = ackExampleSpec(promiseCrd.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"])
 
 	flags := fmt.Sprintf("--crd-source %s", ackCrdSource)
 	if ackControllerManifests != "" {
@@ -183,6 +184,77 @@ func fetchCrdSource(source string) (string, func(), error) {
 		return "", noCleanup, fmt.Errorf("failed to fetch %s: response is larger than %d bytes", source, maxCrdBytes)
 	}
 	return file.Name(), cleanup, nil
+}
+
+// ackExampleSpec builds the spec for the example resource: every required field
+// gets a value of the right type, so the example is a valid request as generated.
+// Optional fields are left out to keep it short.
+func ackExampleSpec(spec apiextensionsv1.JSONSchemaProps) map[string]any {
+	example, _ := exampleValue("spec", spec).(map[string]any)
+	if example == nil {
+		return map[string]any{}
+	}
+	return example
+}
+
+// exampleValue returns a valid value for the schema, preferring what the CRD
+// says (default, then first enum value) over a placeholder for the type.
+func exampleValue(name string, schema apiextensionsv1.JSONSchemaProps) any {
+	if schema.Default != nil {
+		if value, ok := decodeJSON(schema.Default); ok {
+			return value
+		}
+	}
+	if len(schema.Enum) > 0 {
+		if value, ok := decodeJSON(&schema.Enum[0]); ok {
+			return value
+		}
+	}
+
+	switch schema.Type {
+	case "string":
+		return "example-" + name
+	case "integer":
+		return int64(atLeastMinimum(1, schema))
+	case "number":
+		return atLeastMinimum(1, schema)
+	case "boolean":
+		return false
+	case "array":
+		items := []any{}
+		if schema.MinItems != nil && *schema.MinItems > 0 && schema.Items != nil && schema.Items.Schema != nil {
+			items = append(items, exampleValue(name, *schema.Items.Schema))
+		}
+		return items
+	case "object":
+		object := map[string]any{}
+		for _, field := range schema.Required {
+			if property, ok := schema.Properties[field]; ok {
+				object[field] = exampleValue(field, property)
+			}
+		}
+		return object
+	}
+
+	if schema.XIntOrString {
+		return "example-" + name
+	}
+	return nil
+}
+
+func atLeastMinimum(value float64, schema apiextensionsv1.JSONSchemaProps) float64 {
+	if schema.Minimum != nil && value < *schema.Minimum {
+		return *schema.Minimum
+	}
+	return value
+}
+
+func decodeJSON(raw *apiextensionsv1.JSON) (any, bool) {
+	var value any
+	if err := json.Unmarshal(raw.Raw, &value); err != nil {
+		return nil, false
+	}
+	return value, true
 }
 
 // findOnlyCRD returns the single CustomResourceDefinition in the file. A Promise
