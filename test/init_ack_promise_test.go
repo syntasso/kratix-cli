@@ -239,9 +239,14 @@ var _ = Describe("InitAckPromise", func() {
 			))
 		})
 
-		It("warns that required fields without a default need one", func() {
+		It("does not warn about required fields without a default", func() {
 			session = r.run(initPromiseCmd...)
-			Expect(session.Out).To(gbytes.Say(`warning: required field "name" has no default value`))
+			Expect(string(session.Out.Contents())).NotTo(ContainSubstring("warning"))
+		})
+
+		It("fills the required fields in the example resource", func() {
+			session = r.run(initPromiseCmd...)
+			Expect(cat(filepath.Join(workingDir, "example-resource.yaml"))).To(ContainSubstring("name: example-name"))
 		})
 	})
 })
