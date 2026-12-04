@@ -4,7 +4,7 @@ Generate a Promise for the ACK S3 `Bucket` from the CRD in this directory:
 
 ```bash
 kratix init ack-promise s3buckets \
-  --crd bucket-crd.yaml \
+  --crd-source bucket-crd.yaml \
   --group syntasso.io --kind S3Bucket \
   --dir s3buckets
 ```

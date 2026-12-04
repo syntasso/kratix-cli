@@ -28,28 +28,28 @@ var (
 	ackDestinationSelectors = []v1alpha1.PromiseScheduling{{MatchLabels: map[string]string{"ack": "enabled"}}}
 
 	ackPromiseCmd = &cobra.Command{
-		Use:   "ack-promise PROMISE-NAME --group PROMISE-API-GROUP --kind PROMISE-API-KIND --crd ACK-CRD-FILE",
+		Use:   "ack-promise PROMISE-NAME --group PROMISE-API-GROUP --kind PROMISE-API-KIND --crd-source ACK-CRD-SOURCE",
 		Short: "Preview: Initialize a new Promise from an AWS Controllers for Kubernetes (ACK) CRD",
 		Long: "Preview: Initialize a new Promise from an AWS Controllers for Kubernetes (ACK) CRD. " +
 			"This command is in preview, not supported under SLAs, and may change or break without notice.",
 		Example: `  # initialize a new promise from the ACK S3 Bucket CRD
-  kratix init ack-promise s3buckets --crd bucket-crd.yaml --group syntasso.io --kind S3Bucket
+  kratix init ack-promise s3buckets --crd-source bucket-crd.yaml --group syntasso.io --kind S3Bucket
 `,
 		Args: cobra.ExactArgs(1),
 		RunE: InitAckPromise,
 	}
 
-	ackCrdPath             string
+	ackCrdSource           string
 	ackControllerManifests string
 	ackSkipDependencies    bool
 )
 
 func init() {
 	initCmd.AddCommand(ackPromiseCmd)
-	ackPromiseCmd.Flags().StringVarP(&ackCrdPath, "crd", "c", "", "Filepath to the ACK CRD file, for example the Bucket CRD from the ACK S3 controller")
+	ackPromiseCmd.Flags().StringVarP(&ackCrdSource, "crd-source", "c", "", "Path to the ACK CRD file, for example the Bucket CRD from the ACK S3 controller")
 	ackPromiseCmd.Flags().StringVarP(&ackControllerManifests, "controller-manifests", "m", "", "Path to a file or directory of ACK controller install manifests, added to the Promise as dependencies")
 	ackPromiseCmd.Flags().BoolVarP(&ackSkipDependencies, "skip-dependencies", "s", false, "Skip generating dependencies. For when the ACK controller and CRD are already deployed to the destination")
-	ackPromiseCmd.MarkFlagRequired("crd")
+	ackPromiseCmd.MarkFlagRequired("crd-source")
 }
 
 func InitAckPromise(cmd *cobra.Command, args []string) error {
@@ -59,11 +59,11 @@ func InitAckPromise(cmd *cobra.Command, args []string) error {
 		plural = fmt.Sprintf("%ss", strings.ToLower(kind))
 	}
 
-	ackCrds, err := extractDepFromFile(ackCrdPath)
+	ackCrds, err := extractDepFromFile(ackCrdSource)
 	if err != nil {
 		return err
 	}
-	ackCrd, err := findOnlyCRD(ackCrdPath, ackCrds)
+	ackCrd, err := findOnlyCRD(ackCrdSource, ackCrds)
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func InitAckPromise(cmd *cobra.Command, args []string) error {
 	exampleResource := generateExampleResource(promiseCrd)
 	warnFieldsWithoutDefaults(promiseCrd)
 
-	flags := fmt.Sprintf("--crd %s", ackCrdPath)
+	flags := fmt.Sprintf("--crd-source %s", ackCrdSource)
 	if ackControllerManifests != "" {
 		flags = fmt.Sprintf("%s --controller-manifests %s", flags, ackControllerManifests)
 	}

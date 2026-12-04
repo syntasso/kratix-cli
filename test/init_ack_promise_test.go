@@ -23,11 +23,11 @@ var _ = Describe("InitAckPromise", func() {
 		Expect(err).NotTo(HaveOccurred())
 		r = &runner{exitCode: 0}
 		r.flags = map[string]string{
-			"--group":   "syntasso.io",
-			"--kind":    "S3Bucket",
-			"--version": "v1",
-			"--crd":     "assets/ack/bucket-crd.yaml",
-			"--dir":     workingDir,
+			"--group":      "syntasso.io",
+			"--kind":       "S3Bucket",
+			"--version":    "v1",
+			"--crd-source": "assets/ack/bucket-crd.yaml",
+			"--dir":        workingDir,
 		}
 		initPromiseCmd = []string{"init", "ack-promise", "s3buckets"}
 	})
@@ -41,7 +41,7 @@ var _ = Describe("InitAckPromise", func() {
 			r.exitCode = 1
 			r.flags = map[string]string{}
 			session := r.run(initPromiseCmd...)
-			Expect(session.Err).To(gbytes.Say(`Error: required flag\(s\) "crd", "group", "kind" not set`))
+			Expect(session.Err).To(gbytes.Say(`Error: required flag\(s\) "crd-source", "group", "kind" not set`))
 		})
 	})
 
@@ -55,7 +55,7 @@ var _ = Describe("InitAckPromise", func() {
 
 	When("the CRD file does not exist", func() {
 		It("returns an error", func() {
-			r.flags["--crd"] = "does-not-exist"
+			r.flags["--crd-source"] = "does-not-exist"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
 			Expect(session.Err).To(gbytes.Say(`Error: failed to open dependency file does-not-exist`))
@@ -64,7 +64,7 @@ var _ = Describe("InitAckPromise", func() {
 
 	When("the file contains no CRD", func() {
 		It("returns an error", func() {
-			r.flags["--crd"] = "assets/ack/no-crd.yaml"
+			r.flags["--crd-source"] = "assets/ack/no-crd.yaml"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
 			Expect(session.Err).To(gbytes.Say(`Error: expected exactly one CustomResourceDefinition in assets/ack/no-crd.yaml, found 0`))
@@ -73,7 +73,7 @@ var _ = Describe("InitAckPromise", func() {
 
 	When("the file contains more than one CRD", func() {
 		It("returns an error", func() {
-			r.flags["--crd"] = "assets/ack/two-crds.yaml"
+			r.flags["--crd-source"] = "assets/ack/two-crds.yaml"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
 			Expect(session.Err).To(gbytes.Say(`Error: expected exactly one CustomResourceDefinition in assets/ack/two-crds.yaml, found 2; use --controller-manifests for any other ACK resources`))
@@ -82,7 +82,7 @@ var _ = Describe("InitAckPromise", func() {
 
 	When("the CRD is not an ACK CRD", func() {
 		It("returns an error", func() {
-			r.flags["--crd"] = "assets/ack/non-ack-crd.yaml"
+			r.flags["--crd-source"] = "assets/ack/non-ack-crd.yaml"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
 			Expect(session.Err).To(gbytes.Say(`Error: CRD buckets.example.com is not an ACK CRD: expected an API group ending in k8s.aws, got example.com`))
@@ -91,7 +91,7 @@ var _ = Describe("InitAckPromise", func() {
 
 	When("the CRD has no versions", func() {
 		It("names the file in the error", func() {
-			r.flags["--crd"] = "assets/ack/no-versions-crd.yaml"
+			r.flags["--crd-source"] = "assets/ack/no-versions-crd.yaml"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
 			Expect(session.Err).To(gbytes.Say(`Error: no versions found in CRD in assets/ack/no-versions-crd.yaml`))
@@ -100,7 +100,7 @@ var _ = Describe("InitAckPromise", func() {
 
 	When("the stored version of the CRD has no schema", func() {
 		It("returns an error instead of crashing", func() {
-			r.flags["--crd"] = "assets/ack/no-schema-crd.yaml"
+			r.flags["--crd-source"] = "assets/ack/no-schema-crd.yaml"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
 			Expect(session.Err).To(gbytes.Say(`Error: version v1alpha1 of CRD buckets.s3.services.k8s.aws in assets/ack/no-schema-crd.yaml has no schema`))
@@ -109,7 +109,7 @@ var _ = Describe("InitAckPromise", func() {
 
 	When("the stored version of the CRD has a schema without properties", func() {
 		It("returns an error instead of crashing", func() {
-			r.flags["--crd"] = "assets/ack/no-properties-crd.yaml"
+			r.flags["--crd-source"] = "assets/ack/no-properties-crd.yaml"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
 			Expect(session.Err).To(gbytes.Say(`Error: version v1alpha1 of CRD buckets.s3.services.k8s.aws in assets/ack/no-properties-crd.yaml has no schema properties`))
@@ -118,7 +118,7 @@ var _ = Describe("InitAckPromise", func() {
 
 	When("the CRD has several versions", func() {
 		It("uses the stored version for the Promise and the workflow", func() {
-			r.flags["--crd"] = "assets/ack/multi-version-crd.yaml"
+			r.flags["--crd-source"] = "assets/ack/multi-version-crd.yaml"
 			session = r.run(initPromiseCmd...)
 			promise := cat(filepath.Join(workingDir, "promise.yaml"))
 			Expect(promise).To(SatisfyAll(
@@ -136,7 +136,7 @@ var _ = Describe("InitAckPromise", func() {
 			expectFilesEqual(workingDir, "assets/ack/expected-output", []string{"promise.yaml", "example-resource.yaml"})
 			Expect(cat(filepath.Join(workingDir, "README.md"))).To(SatisfyAll(
 				ContainSubstring("kratix init ack-promise s3buckets"),
-				ContainSubstring("--crd assets/ack/bucket-crd.yaml --group syntasso.io --kind S3Bucket"),
+				ContainSubstring("--crd-source assets/ack/bucket-crd.yaml --group syntasso.io --kind S3Bucket"),
 			))
 			Expect(session.Out).To(gbytes.Say(`ACK Promise generated successfully.`))
 		})
@@ -163,7 +163,7 @@ var _ = Describe("InitAckPromise", func() {
 				session = r.run(initPromiseCmd...)
 				expectFilesEqual(workingDir, "assets/ack/expected-output-with-controller-manifests", []string{"promise.yaml", "example-resource.yaml"})
 				Expect(cat(filepath.Join(workingDir, "README.md"))).To(
-					ContainSubstring("--crd assets/ack/bucket-crd.yaml --controller-manifests assets/ack/controller"),
+					ContainSubstring("--crd-source assets/ack/bucket-crd.yaml --controller-manifests assets/ack/controller"),
 				)
 			})
 		})
@@ -184,7 +184,7 @@ var _ = Describe("InitAckPromise", func() {
 				session = r.run(initPromiseCmd...)
 				expectFilesEqual(workingDir, "assets/ack/expected-output-with-skip-dependencies", []string{"promise.yaml", "example-resource.yaml"})
 				Expect(cat(filepath.Join(workingDir, "README.md"))).To(
-					ContainSubstring("--crd assets/ack/bucket-crd.yaml --skip-dependencies"),
+					ContainSubstring("--crd-source assets/ack/bucket-crd.yaml --skip-dependencies"),
 				)
 			})
 		})

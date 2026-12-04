@@ -52,7 +52,7 @@ Kubernetes (ACK)](https://aws-controllers-k8s.github.io/community/), use
 `Bucket` CRD from the ACK S3 controller):
 
 ```
-kratix init ack-promise PROMISE-NAME --group API-GROUP --kind API-KIND --crd ACK-CRD-FILE [--controller-manifests PATH] [--skip-dependencies] [--version] [--plural] [--split]
+kratix init ack-promise PROMISE-NAME --group API-GROUP --kind API-KIND --crd-source ACK-CRD-SOURCE [--controller-manifests PATH] [--skip-dependencies] [--version] [--plural] [--split]
 ```
 
 The Promise API is the CRD's schema under your group and kind, and each request
