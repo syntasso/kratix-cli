@@ -4,4 +4,4 @@ metadata:
   name: example-request
   namespace: default
 spec:
-  name: '# type string'
+  name: example-name
