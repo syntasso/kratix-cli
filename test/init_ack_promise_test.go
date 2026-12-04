@@ -3,6 +3,7 @@ package integration_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -75,7 +76,7 @@ var _ = Describe("InitAckPromise", func() {
 			r.flags["--crd"] = "assets/ack/two-crds.yaml"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
-			Expect(session.Err).To(gbytes.Say(`Error: expected exactly one CustomResourceDefinition in assets/ack/two-crds.yaml, found 2`))
+			Expect(session.Err).To(gbytes.Say(`Error: expected exactly one CustomResourceDefinition in assets/ack/two-crds.yaml, found 2; use --controller-manifests for any other ACK resources`))
 		})
 	})
 
@@ -85,6 +86,46 @@ var _ = Describe("InitAckPromise", func() {
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
 			Expect(session.Err).To(gbytes.Say(`Error: CRD buckets.example.com is not an ACK CRD: expected an API group ending in k8s.aws, got example.com`))
+		})
+	})
+
+	When("the CRD has no versions", func() {
+		It("names the file in the error", func() {
+			r.flags["--crd"] = "assets/ack/no-versions-crd.yaml"
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: no versions found in CRD in assets/ack/no-versions-crd.yaml`))
+		})
+	})
+
+	When("the stored version of the CRD has no schema", func() {
+		It("returns an error instead of crashing", func() {
+			r.flags["--crd"] = "assets/ack/no-schema-crd.yaml"
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: version v1alpha1 of CRD buckets.s3.services.k8s.aws in assets/ack/no-schema-crd.yaml has no schema`))
+		})
+	})
+
+	When("the stored version of the CRD has a schema without properties", func() {
+		It("returns an error instead of crashing", func() {
+			r.flags["--crd"] = "assets/ack/no-properties-crd.yaml"
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: version v1alpha1 of CRD buckets.s3.services.k8s.aws in assets/ack/no-properties-crd.yaml has no schema properties`))
+		})
+	})
+
+	When("the CRD has several versions", func() {
+		It("uses the stored version for the Promise and the workflow", func() {
+			r.flags["--crd"] = "assets/ack/multi-version-crd.yaml"
+			session = r.run(initPromiseCmd...)
+			promise := cat(filepath.Join(workingDir, "promise.yaml"))
+			Expect(promise).To(SatisfyAll(
+				ContainSubstring("name: OPERATOR_VERSION\n              value: v1beta1"),
+				ContainSubstring("- name: v1\n"),
+			))
+			Expect(promise).NotTo(ContainSubstring("value: v1alpha1"))
 		})
 	})
 
@@ -124,6 +165,16 @@ var _ = Describe("InitAckPromise", func() {
 				Expect(cat(filepath.Join(workingDir, "README.md"))).To(
 					ContainSubstring("--crd assets/ack/bucket-crd.yaml --controller-manifests assets/ack/controller"),
 				)
+			})
+		})
+
+		Describe("with a controller manifests file that already holds the CRD", func() {
+			It("adds the CRD once", func() {
+				r.flags["--controller-manifests"] = "assets/ack/controller-with-crd.yaml"
+				session = r.run(initPromiseCmd...)
+				promise := cat(filepath.Join(workingDir, "promise.yaml"))
+				Expect(strings.Count(promise, "name: buckets.s3.services.k8s.aws")).To(Equal(1))
+				Expect(promise).To(ContainSubstring("name: ack-s3-controller"))
 			})
 		})
 

@@ -126,7 +126,7 @@ func findOnlyCRD(path string, objects []v1alpha1.Dependency) (*apiextensionsv1.C
 		}
 	}
 	if len(found) != 1 {
-		return nil, fmt.Errorf("expected exactly one CustomResourceDefinition in %s, found %d", path, len(found))
+		return nil, fmt.Errorf("expected exactly one CustomResourceDefinition in %s, found %d; use --controller-manifests for any other ACK resources", path, len(found))
 	}
 
 	crd := &apiextensionsv1.CustomResourceDefinition{}
@@ -134,7 +134,17 @@ func findOnlyCRD(path string, objects []v1alpha1.Dependency) (*apiextensionsv1.C
 		return nil, fmt.Errorf("failed to parse CRD in %s: %w", path, err)
 	}
 	if len(crd.Spec.Versions) == 0 {
-		return nil, fmt.Errorf("no versions found in CRD")
+		return nil, fmt.Errorf("no versions found in CRD in %s", path)
+	}
+
+	// updateOperatorCrd edits the stored version's schema in place, so reject
+	// a CRD it cannot edit with a clear message rather than a crash.
+	stored := crd.Spec.Versions[findStoredVersionIdx(crd)]
+	if stored.Schema == nil || stored.Schema.OpenAPIV3Schema == nil {
+		return nil, fmt.Errorf("version %s of CRD %s in %s has no schema", stored.Name, crd.Name, path)
+	}
+	if stored.Schema.OpenAPIV3Schema.Properties == nil {
+		return nil, fmt.Errorf("version %s of CRD %s in %s has no schema properties", stored.Name, crd.Name, path)
 	}
 	if !strings.HasSuffix(crd.Spec.Group, ackGroupSuffix) {
 		return nil, fmt.Errorf("CRD %s is not an ACK CRD: expected an API group ending in %s, got %s", crd.Name, ackGroupSuffix, crd.Spec.Group)
