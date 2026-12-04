@@ -1,6 +1,8 @@
 package integration_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -126,6 +128,46 @@ var _ = Describe("InitAckPromise", func() {
 				ContainSubstring("- name: v1\n"),
 			))
 			Expect(promise).NotTo(ContainSubstring("value: v1alpha1"))
+		})
+	})
+
+	Describe("when --crd-source is a URL", func() {
+		var server *httptest.Server
+
+		BeforeEach(func() {
+			assets, err := filepath.Abs("assets/ack")
+			Expect(err).NotTo(HaveOccurred())
+			server = httptest.NewServer(http.FileServer(http.Dir(assets)))
+		})
+
+		AfterEach(func() {
+			server.Close()
+		})
+
+		It("generates the same promise as the equivalent file", func() {
+			r.flags["--crd-source"] = server.URL + "/bucket-crd.yaml"
+			session = r.run(initPromiseCmd...)
+			expectFilesEqual(workingDir, "assets/ack/expected-output", []string{"promise.yaml", "example-resource.yaml"})
+			Expect(cat(filepath.Join(workingDir, "README.md"))).To(
+				ContainSubstring("--crd-source " + server.URL + "/bucket-crd.yaml"),
+			)
+			Expect(session.Out).To(gbytes.Say(`ACK Promise generated successfully.`))
+		})
+
+		It("explains when the URL cannot be found", func() {
+			r.flags["--crd-source"] = server.URL + "/missing.yaml"
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: failed to fetch ` + server.URL + `/missing.yaml: server responded 404 Not Found`))
+		})
+
+		It("explains when the server cannot be reached", func() {
+			url := server.URL + "/bucket-crd.yaml"
+			server.Close()
+			r.flags["--crd-source"] = url
+			r.exitCode = 1
+			session := r.run(initPromiseCmd...)
+			Expect(session.Err).To(gbytes.Say(`Error: failed to fetch ` + url))
 		})
 	})
 
