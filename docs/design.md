@@ -60,12 +60,12 @@ kratix init operator-promise PROMISENAME --group myorg.com --kind database [--ve
 ### init from ack (Preview)
 
 ```
-kratix init ack-promise PROMISENAME --group myorg.com --kind bucket --crd-source PATH-TO-ACK-CRD [--controller-manifests PATH] [--skip-dependencies] [--version v1] [--plural buckets] [--split]
+kratix init ack-promise PROMISENAME --group myorg.com --kind bucket --crd-source PATH-OR-URL-TO-ACK-CRD [--controller-manifests PATH] [--skip-dependencies] [--version v1] [--plural buckets] [--split]
 ```
 
 Preview caveats:
 - This command is preview-only and may change without notice.
-- `--crd-source` must hold exactly one CRD, in an ACK API group (`*.k8s.aws`).
+- `--crd-source` is a file path or `http(s)` URL (30 second timeout, 10MiB limit) and must hold exactly one CRD, in an ACK API group (`*.k8s.aws`).
 - The `configure` workflow reuses the `from-api-to-operator` stage image, as an ACK controller is an operator.
 - The destination needs the ACK controller running with AWS credentials. The Promise is scheduled to destinations labelled `ack=enabled`.
 

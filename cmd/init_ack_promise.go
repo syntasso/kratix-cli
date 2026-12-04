@@ -40,6 +40,10 @@ var (
 			"This command is in preview, not supported under SLAs, and may change or break without notice.",
 		Example: `  # initialize a new promise from the ACK S3 Bucket CRD
   kratix init ack-promise s3buckets --crd-source bucket-crd.yaml --group syntasso.io --kind S3Bucket
+
+  # initialize a new promise from a CRD published on GitHub
+  kratix init ack-promise s3buckets --group syntasso.io --kind S3Bucket \
+    --crd-source https://raw.githubusercontent.com/aws-controllers-k8s/s3-controller/v1.0.0/helm/crds/s3.services.k8s.aws_buckets.yaml
 `,
 		Args: cobra.ExactArgs(1),
 		RunE: InitAckPromise,

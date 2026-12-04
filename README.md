@@ -55,6 +55,10 @@ Kubernetes (ACK)](https://aws-controllers-k8s.github.io/community/), use
 kratix init ack-promise PROMISE-NAME --group API-GROUP --kind API-KIND --crd-source ACK-CRD-SOURCE [--controller-manifests PATH] [--skip-dependencies] [--version] [--plural] [--split]
 ```
 
+`--crd-source` is a file path or an `http(s)` URL, such as a raw GitHub link to
+the CRD in the ACK controller's `helm/crds` directory. A URL is downloaded with a
+30 second timeout.
+
 The Promise API is the CRD's schema under your group and kind, and each request
 is turned into the matching ACK resource. By default the ACK CRD (and the
 controller manifests, if given) are added as Promise dependencies; use
