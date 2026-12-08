@@ -1,0 +1,19 @@
+# A trimmed ACK S3 controller install, enough to exercise the CLI.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ack-s3-controller
+  namespace: ack-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ack-s3-controller
+  template:
+    metadata:
+      labels:
+        app: ack-s3-controller
+    spec:
+      containers:
+        - name: controller
+          image: public.ecr.aws/aws-controllers-k8s/s3-controller:1.0.0
