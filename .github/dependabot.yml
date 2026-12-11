@@ -12,3 +12,17 @@ updates:
     # Security updates skip the wait.
     cooldown:
       default-days: 3
+
+  # Weekly Go module updates. Security updates alone only fire once GitHub has
+  # reviewed an advisory, which can be days after govulncheck reports it.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    groups:
+      go-dependencies:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
