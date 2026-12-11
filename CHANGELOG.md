@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.4](https://github.com/syntasso/kratix-cli/compare/v0.19.3...v0.19.4) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** security updates ([#292](https://github.com/syntasso/kratix-cli/issues/292)) ([9b011d7](https://github.com/syntasso/kratix-cli/commit/9b011d7a475d75159c7830b9b3218ea020e6b5f3))
+* run Dependabot auto-merge on pull_request, not pull_request_target ([#287](https://github.com/syntasso/kratix-cli/issues/287)) ([4cfb23f](https://github.com/syntasso/kratix-cli/commit/4cfb23ff074a2109edc18b067fb756fed3e14202))
+
 ## [0.19.3](https://github.com/syntasso/kratix-cli/compare/v0.19.2...v0.19.3) (2026-11-04)
 
 
