@@ -28,7 +28,7 @@ jobs:
       - name: Install Go
         uses: actions/setup-go@v7
         with:
-          go-version: 1.26
+          go-version: 1.27
           check-latest: true
 
       # Same check and known exceptions as the security-scan job in tests.yaml.
