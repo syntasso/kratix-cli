@@ -60,7 +60,7 @@ var _ = Describe("InitAckPromise", func() {
 			r.flags["--crd-source"] = "does-not-exist"
 			r.exitCode = 1
 			session := r.run(initPromiseCmd...)
-			Expect(session.Err).To(gbytes.Say(`Error: failed to open dependency file does-not-exist`))
+			Expect(session.Err).To(gbytes.Say(`Error: --crd-source "does-not-exist" is not a file or an http\(s\) URL; check the path exists \(relative paths are resolved from the current directory\)`))
 		})
 	})
 

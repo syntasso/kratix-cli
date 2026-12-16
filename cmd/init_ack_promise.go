@@ -78,7 +78,7 @@ func InitAckPromise(cmd *cobra.Command, args []string) error {
 
 	ackCrds, err := extractDepFromFile(crdPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to read CRD from --crd-source %s: %w", ackCrdSource, err)
 	}
 	ackCrd, err := findOnlyCRD(ackCrdSource, ackCrds)
 	if err != nil {
@@ -146,6 +146,11 @@ const maxCrdBytes = 10 << 20
 func fetchCrdSource(source string) (string, func(), error) {
 	noCleanup := func() {}
 	if !strings.HasPrefix(source, "http://") && !strings.HasPrefix(source, "https://") {
+		// Check the file exists here so a typo gets one clear message, rather
+		// than the layered "failed to open dependency file" error from later on.
+		if _, err := os.Stat(source); errors.Is(err, os.ErrNotExist) {
+			return "", noCleanup, fmt.Errorf("--crd-source %q is not a file or an http(s) URL; check the path exists (relative paths are resolved from the current directory)", source)
+		}
 		return source, noCleanup, nil
 	}
 

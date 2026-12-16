@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -31,13 +32,30 @@ func serveBody(t *testing.T, status int, body string) *httptest.Server {
 }
 
 func TestFetchCrdSourceLeavesFilePathsAlone(t *testing.T) {
-	path, cleanup, err := fetchCrdSource("some/local/crd.yaml")
+	existing := filepath.Join(t.TempDir(), "crd.yaml")
+	if err := os.WriteFile(existing, []byte("kind: CustomResourceDefinition\n"), 0o600); err != nil {
+		t.Fatalf("could not write test file: %v", err)
+	}
+
+	path, cleanup, err := fetchCrdSource(existing)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	defer cleanup()
-	if path != "some/local/crd.yaml" {
+	if path != existing {
 		t.Fatalf("path = %q, want the original path", path)
+	}
+}
+
+func TestFetchCrdSourceExplainsAMissingFile(t *testing.T) {
+	_, cleanup, err := fetchCrdSource("does-not-exist")
+	defer cleanup()
+	if err == nil {
+		t.Fatal("expected an error for a missing file")
+	}
+	want := `--crd-source "does-not-exist" is not a file or an http(s) URL`
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("error = %q, want it to contain %q", err.Error(), want)
 	}
 }
 
