@@ -44,6 +44,31 @@ To bootstrap the Promise, you can use `kratix init promise` command:
 kratix init promise PROMISE-NAME --group API-GROUP --kind API-KIND [--version] [--plural] [--split]
 ```
 
+### Initializing a promise from an ACK CRD (Preview)
+
+To bootstrap a Promise for an AWS resource managed by [AWS Controllers for
+Kubernetes (ACK)](https://aws-controllers-k8s.github.io/community/), use
+`kratix init ack-promise` with the ACK CRD for that resource (for example the
+`Bucket` CRD from the ACK S3 controller):
+
+```
+kratix init ack-promise PROMISE-NAME --group API-GROUP --kind API-KIND --crd-source ACK-CRD-SOURCE [--controller-manifests PATH] [--skip-dependencies] [--version] [--plural] [--split]
+```
+
+`--crd-source` is a file path or an `http(s)` URL, such as a raw GitHub link to
+the CRD in the ACK controller's `helm/crds` directory. A URL is downloaded with a
+30 second timeout.
+
+The Promise API is the CRD's schema under your group and kind, and each request
+is turned into the matching ACK resource. By default the ACK CRD (and the
+controller manifests, if given) are added as Promise dependencies; use
+`--skip-dependencies` when ACK is already installed on the destination. The
+Promise is scheduled to destinations labelled `ack=enabled`.
+
+The destination still needs the ACK controller running with AWS credentials
+(usually an IAM role); the generated README covers this. A worked example is in
+`examples/ack`.
+
 ### Updating API properties
 
 To update the Promise API, you can use the `kratix update api` command:
@@ -136,3 +161,6 @@ is merged the following happens:
 
 The stages used within the `init_crossplane_promise`, `init_helm_promise`, `init_tf_module_promise` and `init-operator-promise` sub-commands and build and released by their own release PR. When a new release is
 cut, update the templated version of these image to ensure they are used by the cli.
+
+The `init_ack_promise` sub-command has no stage of its own: it reuses the
+`from-api-to-operator` image, so it is released with `operator-promise`.

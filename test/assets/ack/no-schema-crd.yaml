@@ -1,0 +1,17 @@
+# An ACK-style CRD whose version has no schema.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: buckets.s3.services.k8s.aws
+spec:
+  group: s3.services.k8s.aws
+  names:
+    kind: Bucket
+    listKind: BucketList
+    plural: buckets
+    singular: bucket
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true

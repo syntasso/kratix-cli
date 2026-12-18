@@ -1,0 +1,8 @@
+apiVersion: syntasso.io/v1alpha1
+kind: S3Bucket
+metadata:
+  name: example-ack-bucket
+  namespace: default
+spec:
+  name: example-ack-bucket-1234 # S3 bucket names are globally unique
+  acl: private
