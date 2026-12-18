@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.20.0](https://github.com/syntasso/kratix-cli/compare/v0.19.4...v0.20.0) (2026-12-18)
+
+
+### Features
+
+* add init ack-promise ([#286](https://github.com/syntasso/kratix-cli/issues/286)) ([09c349b](https://github.com/syntasso/kratix-cli/commit/09c349b866164f30862cbf7d154a465bc9d14ec8))
+
+
+### Bug Fixes
+
+* **deps:** upgrade go-helm-client to v0.13.3 and move to Helm v4 ([#296](https://github.com/syntasso/kratix-cli/issues/296)) ([b679372](https://github.com/syntasso/kratix-cli/commit/b679372fad5cf29fbbf1d72748c32b1631017497))
+
 ## [0.19.4](https://github.com/syntasso/kratix-cli/compare/v0.19.3...v0.19.4) (2026-12-11)
 
 
