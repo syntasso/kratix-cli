@@ -26,3 +26,19 @@ updates:
       go-dependencies:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    # Hold the k8s.io modules at 0.37.x. Helm v4.3.3 (the latest release) wraps
+    # client-go's SecretInterface and ConfigMapInterface, and its wrappers don't
+    # have the DeleteWithResult method that client-go 0.38 adds, so cmd fails to
+    # compile. Patch releases still come through. Remove this once a Helm v4
+    # release builds against client-go 0.38.
+    ignore:
+      - dependency-name: "k8s.io/api"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "k8s.io/apiextensions-apiserver"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "k8s.io/apimachinery"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "k8s.io/cli-runtime"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "k8s.io/client-go"
+        update-types: ["version-update:semver-minor"]
