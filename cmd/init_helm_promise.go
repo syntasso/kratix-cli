@@ -2,13 +2,19 @@ package cmd
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
-	helmclient "github.com/mittwald/go-helm-client"
 	"github.com/spf13/cobra"
 	"github.com/syntasso/kratix-cli/internal"
 	"github.com/syntasso/kratix/api/v1alpha1"
-	"helm.sh/helm/v4/pkg/action"
+	"helm.sh/helm/v4/pkg/chart/v2/loader"
+	"helm.sh/helm/v4/pkg/cli"
+	"helm.sh/helm/v4/pkg/downloader"
+	"helm.sh/helm/v4/pkg/getter"
 	"helm.sh/helm/v4/pkg/registry"
+	repo "helm.sh/helm/v4/pkg/repo/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/yaml"
@@ -27,6 +33,9 @@ var intHelmPromiseCmd = &cobra.Command{
 
   # initialize a new promise from a Helm Chart tar URL
   kratix init helm-promise postgresql --chart-url https://github.com/stefanprodan/podinfo/raw/gh-pages/podinfo-0.2.1.tgz --group syntasso.io --kind database
+
+  # initialize a new promise from a Helm Chart directory or archive on local disk
+  kratix init helm-promise postgresql --chart-url ./charts/postgresql --group syntasso.io --kind database
 `,
 	RunE: InitHelmPromise,
 	Args: cobra.ExactArgs(1),
@@ -36,7 +45,7 @@ var chartURL, chartName, chartVersion string
 
 func init() {
 	initCmd.AddCommand(intHelmPromiseCmd)
-	intHelmPromiseCmd.Flags().StringVarP(&chartURL, "chart-url", "", "", "The URL (supports OCI and tarball) of the Helm chart")
+	intHelmPromiseCmd.Flags().StringVarP(&chartURL, "chart-url", "", "", "The URL (supports OCI and tarball) or local path of the Helm chart")
 	intHelmPromiseCmd.Flags().StringVarP(&chartVersion, "chart-version", "", "", "The Helm chart version. Default to latest")
 	intHelmPromiseCmd.Flags().StringVarP(&chartName, "chart-name", "", "", "The Helm chart name. Required when using Helm repository")
 	intHelmPromiseCmd.MarkFlagRequired("chart-url")
@@ -143,38 +152,57 @@ func schemaFromChart() (string, error) {
 }
 
 func valuesFromChart() (map[string]interface{}, error) {
-	client, err := helmclient.New(nil)
+	chartPath, err := locateChart()
 	if err != nil {
-		return nil, fmt.Errorf("failed to create helm client: %w", err)
+		return nil, err
 	}
 
-	install := action.NewInstall(&action.Configuration{})
-	registryClient, _ := registry.NewClient()
-	install.SetRegistryClient(registryClient)
-
-	if chartName != "" {
-		install.RepoURL = chartURL
-	}
-
-	if chartVersion != "" {
-		install.ChartPathOptions.Version = chartVersion
-	}
-
-	chart, _, err := client.GetChart(getChartName(), &install.ChartPathOptions)
+	chart, err := loader.Load(chartPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch helm chart: %w", err)
+		return nil, fmt.Errorf("failed to load helm chart: %w", err)
 	}
-
 	return chart.Values, nil
 }
 
-// when provided --chart-url is a chart repo and --chart-name is provided, getChartName() returns chart-name
-// when provided --chart-url is OCI or a tar chart, getChartName() returns chart url
-func getChartName() string {
-	if chartName != "" {
-		return chartName
+func locateChart() (string, error) {
+	if chartName == "" {
+		if _, err := os.Stat(chartURL); err == nil {
+			return chartURL, nil
+		}
+		if filepath.IsAbs(chartURL) || strings.HasPrefix(chartURL, ".") {
+			return "", fmt.Errorf("path %q not found", chartURL)
+		}
 	}
-	return chartURL
+
+	settings := cli.New()
+	registryClient, _ := registry.NewClient()
+
+	chartRef := chartURL
+	if chartName != "" {
+		var err error
+		chartRef, err = repo.FindChartInRepoURL(chartURL, chartName, getter.All(settings), repo.WithChartVersion(chartVersion))
+		if err != nil {
+			return "", fmt.Errorf("failed to fetch helm chart: %w", err)
+		}
+	}
+
+	if err := os.MkdirAll(settings.RepositoryCache, 0o755); err != nil {
+		return "", err
+	}
+	dl := downloader.ChartDownloader{
+		Out:              os.Stdout,
+		Getters:          getter.All(settings),
+		Options:          []getter.Option{getter.WithRegistryClient(registryClient)},
+		RepositoryConfig: settings.RepositoryConfig,
+		RepositoryCache:  settings.RepositoryCache,
+		ContentCache:     settings.ContentCache,
+		RegistryClient:   registryClient,
+	}
+	chartPath, _, err := dl.DownloadToCache(chartRef, chartVersion)
+	if err != nil {
+		return "", fmt.Errorf("failed to fetch helm chart: %w", err)
+	}
+	return chartPath, nil
 }
 
 func flags() string {
