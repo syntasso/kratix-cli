@@ -33,6 +33,9 @@ var intHelmPromiseCmd = &cobra.Command{
 
   # initialize a new promise from a Helm Chart tar URL
   kratix init helm-promise postgresql --chart-url https://github.com/stefanprodan/podinfo/raw/gh-pages/podinfo-0.2.1.tgz --group syntasso.io --kind database
+
+  # initialize a new promise from a Helm Chart directory or archive on local disk
+  kratix init helm-promise postgresql --chart-url ./charts/postgresql --group syntasso.io --kind database
 `,
 	RunE: InitHelmPromise,
 	Args: cobra.ExactArgs(1),
@@ -42,7 +45,7 @@ var chartURL, chartName, chartVersion string
 
 func init() {
 	initCmd.AddCommand(intHelmPromiseCmd)
-	intHelmPromiseCmd.Flags().StringVarP(&chartURL, "chart-url", "", "", "The URL (supports OCI and tarball) of the Helm chart")
+	intHelmPromiseCmd.Flags().StringVarP(&chartURL, "chart-url", "", "", "The URL (supports OCI and tarball) or local path of the Helm chart")
 	intHelmPromiseCmd.Flags().StringVarP(&chartVersion, "chart-version", "", "", "The Helm chart version. Default to latest")
 	intHelmPromiseCmd.Flags().StringVarP(&chartName, "chart-name", "", "", "The Helm chart name. Required when using Helm repository")
 	intHelmPromiseCmd.MarkFlagRequired("chart-url")
