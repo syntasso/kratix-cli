@@ -180,6 +180,24 @@ var _ = Describe("init helm-promise", func() {
 			})
 		})
 
+		It("works with a chart directory on local disk", func() {
+			chartDir, err := filepath.Abs("assets/helm/local-chart")
+			Expect(err).NotTo(HaveOccurred())
+
+			session := r.run("init", "helm-promise", "--chart-url", chartDir, "local", "--group", "syntasso.io", "--kind", "Local")
+			Expect(session.Out).To(gbytes.Say("local promise bootstrapped in the current directory"))
+
+			props := getCRDProperties(workingDir, false)
+			Expect(props).To(SatisfyAll(
+				HaveKey("replicaCount"),
+				HaveKey("image")))
+		})
+
+		It("errors when the local chart path does not exist", func() {
+			session := withExitCode(1).run("init", "helm-promise", "--chart-url", "./does-not-exist", "local", "--group", "syntasso.io", "--kind", "Local")
+			Expect(session.Err).To(gbytes.Say(`path "./does-not-exist" not found`))
+		})
+
 		It("errors when it cannot locate the chart", func() {
 			session := withExitCode(1).run("init", "helm-promise", "--chart-url", "oci://ghcr.io/jenkinsci/helm-charts/jenkins", "--chart-version", "200", "jenkins", "--group", "syntasso.io", "--kind", "Jenkins")
 			Expect(session.Err).To(gbytes.Say("failed to fetch helm chart"))
